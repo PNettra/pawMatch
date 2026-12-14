@@ -1,0 +1,27 @@
+{
+  "name": "pawmatch",
+  "version": "1.0.0",
+  "description": "A website that connects users with fictional (or real, if possible) animal shelters and adoptable pets. Users can browse pets, search by animal type, breed, age, size, and location, save favorite pets, submit fake adoption applications, and schedule fake shelter appointments.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PNettra/pawMatch.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/PNettra/pawMatch/issues"
+  },
+  "homepage": "https://github.com/PNettra/pawMatch#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "mysql2": "^3.26.6"
+  }
+}
