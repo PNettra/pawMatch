@@ -1,0 +1,18 @@
+<nav class="main-nav" aria-label="Primary navigation">
+  <a class="nav-brand" href="/">PawMatch</a>
+
+  <div class="nav-links">
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'home' ? 'active' : '' %>"
+      href="/">Home</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'pets' ? 'active' : '' %>"
+      href="/pets">Find Pets</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'favorites' ? 'active' : '' %>"
+      href="/favorites">Favorites</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'applications' ? 'active' : '' %>"
+      href="/applications">Applications</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'appointments' ? 'active' : '' %>"
+      href="/appointments">Appointments</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'login' ? 'active' : '' %>"
+      href="/login">Login</a>
+  </div>
+</nav>

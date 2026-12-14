@@ -22,8 +22,11 @@ const pool = mysql.createPool({
 });
 
 //routes
-app.get('/', (req, res) => {
-  res.send('Hello Express app!')
+app.get(['/', '/home'], (req, res) => {
+  res.render('index', {
+    pageTitle: 'Home - PawMatch',
+    currentPage: 'home',
+  });
 });
 
 app.get("/dbTest", async (req, res) => {
