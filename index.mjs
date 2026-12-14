@@ -29,6 +29,13 @@ app.get(['/', '/home'], (req, res) => {
   });
 });
 
+app.get('/pets', (req, res) => {
+  res.render('pets', {
+    pageTitle: 'Find Pets - PawMatch',
+    currentPage: 'pets',
+  });
+});
+
 /*
 =============================================
   Pets API (RescueGroups)

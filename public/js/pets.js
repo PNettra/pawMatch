@@ -1,0 +1,134 @@
+// Global variables
+let currentPage = 1;
+let numPages = 0;
+const limit = 20;
+
+// Event Listeners
+const filterForm = document.querySelector('#pet-filters');
+filterForm.addEventListener('submit', searchPets);
+
+document.addEventListener('DOMContentLoaded', loadPets);
+
+// New search always starts back at page 1
+async function searchPets(event) {
+  event.preventDefault();
+  currentPage = 1;
+  await loadPets();
+}
+
+// Gets pets from the API using the current filters
+async function loadPets() {
+  const message = document.querySelector('#results-message');
+  message.textContent = 'Loading pets...';
+
+  // Collect the filter values (skip empty ones)
+  const params = new URLSearchParams();
+  const formData = new FormData(filterForm);
+
+  for (const [key, value] of formData) {
+    if (value.trim() !== '') {
+      params.append(key, value.trim());
+    }
+  }
+
+  // No filters: use /api/pets/all. Otherwise: use /api/pets/filter
+  const hasFilters = params.toString() !== '';
+  const endpoint = hasFilters ? '/api/pets/filter' : '/api/pets/all';
+
+  params.append('page', currentPage);
+  params.append('limit', limit);
+
+  try {
+    const response = await fetch(`${endpoint}?${params.toString()}`);
+    const data = await response.json();
+
+    if (data.error) {
+      message.textContent = data.error;
+      return;
+    }
+
+    numPages = data.num_pages;
+    renderPets(data.pets);
+    updatePaginationBar();
+  } catch (error) {
+    console.error('Pet search failed:', error);
+    message.textContent = 'Unable to load pets right now. Please try again.';
+  }
+}
+
+// Builds a card for each pet
+function renderPets(pets) {
+  const results = document.querySelector('#pet-results');
+  const message = document.querySelector('#results-message');
+  results.replaceChildren();
+
+  // Skip listings without a photo (usually not real pets)
+  const petsWithPhotos = pets.filter((pet) => pet.petPhoto);
+
+  if (petsWithPhotos.length === 0) {
+    message.textContent = 'No pets found. Try changing your filters.';
+    return;
+  }
+
+  message.textContent = '';
+
+  for (const pet of petsWithPhotos) {
+    const card = document.createElement('div');
+    card.className = 'pet-card';
+
+    const img = document.createElement('img');
+    img.src = pet.petPhoto.replace('width=100', 'width=400'); // Bigger photo for cards
+    img.alt = `Photo of ${pet.petName}`;
+
+    const name = document.createElement('h3');
+    name.textContent = pet.petName;
+
+    const breed = document.createElement('p');
+    breed.textContent = pet.petBreed;
+
+    const details = document.createElement('p');
+    details.textContent = `${pet.petAge} · ${pet.petSize} · ${pet.petGender}`;
+
+    const link = document.createElement('a');
+    link.href = `/pets/${pet.petId}`; // Pet profile page (Linda's part)
+    link.textContent = 'View Profile';
+
+    card.append(img, name, breed, details, link);
+    results.appendChild(card);
+  }
+}
+
+// Updates the Prev / Page X of Y / Next bar
+function updatePaginationBar() {
+  const paginationBar = document.querySelector('#pagination-bar');
+  paginationBar.replaceChildren();
+
+  if (numPages <= 1) {
+    return;
+  }
+
+  const prevBtn = document.createElement('button');
+  prevBtn.textContent = '‹ Prev';
+  prevBtn.disabled = currentPage === 1;
+  prevBtn.addEventListener('click', () => changePage(currentPage - 1));
+
+  const pageInfo = document.createElement('span');
+  pageInfo.textContent = ` Page ${currentPage} of ${numPages} `;
+
+  const nextBtn = document.createElement('button');
+  nextBtn.textContent = 'Next ›';
+  nextBtn.disabled = currentPage === numPages;
+  nextBtn.addEventListener('click', () => changePage(currentPage + 1));
+
+  paginationBar.append(prevBtn, pageInfo, nextBtn);
+}
+
+async function changePage(newPage) {
+  if (newPage < 1 || newPage > numPages) {
+    return;
+  }
+
+  currentPage = newPage;
+  await loadPets();
+  window.scrollTo(0, 0);
+}
