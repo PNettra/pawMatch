@@ -1,0 +1,57 @@
+<%- include("partials/header") %>
+
+  <main class="container">
+    <h1>Find a Pet</h1>
+    <p>Search adoptable pets from shelters and rescues.</p>
+
+    <!-- Filter controls -->
+    <form id="pet-filters">
+      <label for="type">Animal type:</label>
+      <select id="type" name="type">
+        <option value="">All animals</option>
+        <option value="dogs">Dogs</option>
+        <option value="cats">Cats</option>
+        <option value="rabbits">Rabbits</option>
+      </select>
+
+      <label for="breed">Breed:</label>
+      <input type="text" id="breed" name="breed" placeholder="e.g. Labrador" />
+
+      <label for="age">Age:</label>
+      <select id="age" name="age">
+        <option value="">Any age</option>
+        <option value="Baby">Baby</option>
+        <option value="Young">Young</option>
+        <option value="Adult">Adult</option>
+        <option value="Senior">Senior</option>
+      </select>
+
+      <label for="size">Size:</label>
+      <select id="size" name="size">
+        <option value="">Any size</option>
+        <option value="Small">Small</option>
+        <option value="Medium">Medium</option>
+        <option value="Large">Large</option>
+        <option value="X-Large">X-Large</option>
+      </select>
+
+      <fieldset>
+        <legend>Gender:</legend>
+        <label><input type="radio" name="gender" value="" checked /> Any</label>
+        <label><input type="radio" name="gender" value="Male" /> Male</label>
+        <label><input type="radio" name="gender" value="Female" /> Female</label>
+      </fieldset>
+
+      <button type="submit">Search</button>
+    </form>
+
+    <!-- Results -->
+    <p id="results-message"></p>
+    <div id="pet-results"></div>
+
+    <!-- Pagination -->
+    <nav id="pagination-bar"></nav>
+  </main>
+
+  <script src="/js/pets.js"></script>
+  <%- include("partials/footer") %>
