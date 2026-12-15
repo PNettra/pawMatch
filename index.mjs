@@ -13,10 +13,10 @@ app.use(express.urlencoded({ extended: true }));
 
 //setting up database connection pool
 const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
+  host: "o3iyl77734b9n3tg.cbetxkdyhwsb.us-east-1.rds.amazonaws.com",
+  user: "pd4mhjlhe0by8g2r",
+  password: "xj2ly1atgyfps433",
+  database: "vixix63f8vhf6bgi",
   connectionLimit: 10,
   waitForConnections: true
 });
