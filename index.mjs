@@ -2,6 +2,8 @@ import 'dotenv/config'; // Load environment variables first
 
 import express from 'express';
 import mysql from 'mysql2/promise';
+import bycrypt from 'bcrypt';
+require('dotenv').config();
 
 const app = express();
 
@@ -13,10 +15,10 @@ app.use(express.urlencoded({ extended: true }));
 
 //setting up database connection pool
 const pool = mysql.createPool({
-  host: "o3iyl77734b9n3tg.cbetxkdyhwsb.us-east-1.rds.amazonaws.com",
-  user: "pd4mhjlhe0by8g2r",
-  password: "xj2ly1atgyfps433",
-  database: "vixix63f8vhf6bgi",
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
   connectionLimit: 10,
   waitForConnections: true
 });
@@ -160,6 +162,97 @@ app.get("/dbTest", async (req, res) => {
     res.status(500).send("Database error");
   }
 });//dbTest
+
+/*
+=============================================
+  Bycrypt Authentication Routes
+=============================================
+*/
+
+let users = []; // This is just an in-memory store, typically this would be a database
+
+// Register Route
+app.post('/register', async (req, res) => {
+  const {first_name,last_name,email,password,phone,address,housing_type
+  } = req.body;
+
+  if (!first_name || !last_name || !email || !password || !phone || !address || !housing_type) {
+    return res.status(400).json({
+      error: 'All fields are required.'
+    });
+  }
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const [result] = await pool.execute(
+      `INSERT INTO users
+       (first_name, last_name, email, password_hash, phone, address, housing_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        first_name,last_name,email,passwordHash,phone,address,housing_type
+      ]
+    );
+
+    res.status(201).json({
+      message: 'User registered successfully',
+      user_id: result.insertId
+    });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+
+    console.error(error);
+    res.status(500).json({ error: 'Error registering user' });
+  }
+});
+
+// Login Route
+app.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      error: 'Email and password are required'
+    });
+  }
+
+  try {
+    const [rows] = await pool.execute(
+      `SELECT user_id, first_name, last_name, email, password_hash, phone, address, housing_type
+       FROM users
+       WHERE email = ?`,
+      [email]
+    );
+
+    const user = rows[0];
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({
+        error: 'Invalid email or password'
+      });
+    }
+
+    res.json({
+      message: 'Login successful',
+      user: {
+        user_id: user.user_id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        phone: user.phone,
+        address: user.address,
+        housing_type: user.housing_type
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error logging in' });
+  }
+});
+
+app.listen(3000, () => console.log('Server running on port 3000'));
 
 app.listen(3000, () => {
   console.log("Express server running")
