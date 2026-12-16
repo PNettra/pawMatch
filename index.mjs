@@ -377,6 +377,115 @@ app.get('/myAppointments', async (req, res) => {
   }
 });
 
+//Get pet info from RescueGroups API
+async function getPetInfo(petId) {
+
+    let url = `${RESCUEGROUPS_URL}/animals/${petId}?include=pictures,species,orgs`;
+
+    console.log("Pet ID:", petId);
+    console.log("API URL:", url);
+
+    let response = await fetch(url, {
+        headers: {
+            "Authorization": apiKey,
+            "Content-Type": "application/vnd.api+json"
+        }
+    });
+
+    console.log("API Status:", response.status);
+
+    let text = await response.text();
+
+    console.log("API Response:", text);
+
+    if (text === "" || response.ok === false) {
+        return null;
+    }
+
+    let data = JSON.parse(text);
+
+    return data;
+}
+
+//Get breed info from Dog API
+async function getBreedInfo(breedName) {
+    if (!breedName) {
+        return null;
+    }
+
+    let url = "https://dogapi.dog/api/v2/breeds";
+
+    while (url) {
+        let response = await fetch(url);
+
+        if (!response.ok) {
+            return null;
+        }
+
+        let data = await response.json();
+
+        for (let breed of data.data) {
+            if (breed.attributes.name.toLowerCase() === breedName.toLowerCase()) {
+                return breed.attributes;
+            }
+        }
+        url = data.links?.next || null;
+    }
+    return null;
+}
+
+//Show the pet profile
+app.get("/pet/profile", async (req, res) => {
+    let petId = req.query.petId;
+
+    let data = await getPetInfo(petId);
+
+    if (!data) {
+        return res.status(404).send("No info found on this pet!");
+    }
+
+    let pet = data.data;
+
+    if (Array.isArray(data.data)) {
+        pet = data.data[0];
+    }
+
+    if (!pet) {
+        return res.status(404).send("Pet not found!");
+    }
+
+    let pictures = [];
+    let species = "";
+    let shelter = "";
+    let breedInfo = null;
+
+    for (let item of data.included || []) {
+        if (item.type === "pictures") {
+            pictures.push(item.attributes);
+        }
+        if (item.type === "species") {
+            species = item.attributes.singular;
+        }
+        if (item.type === "orgs") {
+            shelter = item.attributes.name;
+        }
+    }
+    if (species === "Dog") {
+        breedInfo = await getBreedInfo(
+            pet.attributes.breedPrimary || pet.attributes.breedString).catch(() => null);
+    }
+    
+    res.render("petProfile", {
+        "pet": pet,
+        "pictures": pictures,
+        "species": species,
+        "shelter": shelter,
+        "breedInfo": breedInfo,
+        "pageTitle": "Pet Profile - PawMatch",
+        "currentPage": "pets"
+    });
+});
+
 app.listen(3000, () => {
   console.log("Express server running")
 })
