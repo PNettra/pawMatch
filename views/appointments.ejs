@@ -6,13 +6,13 @@
 
     <!-- Appointment form -->
     <form method="POST" action="/appointments">
-
-        Pet ID: <input type="text" name="pet_id" value="<%= pet_id %>">
-        Shelter ID: <input type="text" name="shelter_id" value="<%= shelter_id %>">
+      <input type="hidden" name="pet_id" value="<%= pet_id %>">
+      <input type="hidden" name="shelter_id" value="<%= shelter_id %>">
+      <% if (pet_id) { %><p>Pet ID: <%= pet_id %></p><% } else { %><p class="error">First <a href="/pets">choose a pet</a>, then select Schedule Appointment.</p><% } %>
 
       <div class="form-group">
         <label for="appointment_date">Date:</label>
-        <input type="date" id="appointment_date" name="appointment_date" class="form-control" required />
+        <input type="date" id="appointment_date" name="appointment_date" min="<%= today %>" class="form-control" required />
       </div>
 
       <div class="form-group">

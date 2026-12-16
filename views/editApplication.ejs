@@ -1,141 +1,50 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Edit Application - PawMatch</title>
-    <link rel="stylesheet" href="/css/styles.css">
-    <script src="/js/application.js" defer></script>
-</head>
+<%- include("partials/header") %>
+<main class="container">
+  <h1>Edit Adoption Application</h1>
+  <% let application = applicationInfo[0]; %>
 
-<body>
+  <% if (application.application_status.toLowerCase() === "pending") { %>
+    <form id="applicationForm" action="/application/edit" method="POST">
+      <input type="hidden" name="applicationId" value="<%= application.application_id %>">
+      <p>Pet ID: <%= application.pet_id %></p>
 
-    <header>
-        <h1>PawMatch</h1>
-        <h2>Edit Adoption Application</h2>
-    </header>
-
-    <nav>
-        <a href="/">Home</a>
-        <a href="/applications">My Applications</a>
-    </nav>
-
-    <main>
-
-        <% let application = applicationInfo[0]; %>
-
-        <% if (application.application_status.toLowerCase() === "pending") { %>
-
-            <form id="applicationForm"
-                  action="/application/edit" method="POST">
-
-                <input type="hidden" name="applicationId"
-                       value="<%= application.application_id %>">
-
-                <p>Pet ID: <%= application.pet_id %></p>
-
-                <label>Previous Pet Experience:</label>
-
-                <select name="experience" required>
-
-                    <option value="First-time pet owner"
-                        <%= application.previous_pet_experience === "First-time pet owner" ? "selected" : "" %>>
-                        First-time pet owner
-                    </option>
-
-                    <option value="Previously owned a pet"
-                        <%= application.previous_pet_experience === "Previously owned a pet" ? "selected" : "" %>>
-                        Previously owned a pet
-                    </option>
-
-                    <option value="Currently own a pet"
-                        <%= application.previous_pet_experience === "Currently own a pet" ? "selected" : "" %>>
-                        Currently own a pet
-                    </option>
-
-                </select>
-
-                <br><br>
-
-                <label>Number of Household Members:</label>
-
-                <input type="number" name="householdMembers"
-                       value="<%= application.household_members %>"
-                       min="1" required>
-
-                <br><br>
-
-                <label>Work Schedule:</label>
-
-                <select name="workSchedule" required>
-
-                    <option value="Full-time"
-                        <%= application.work_schedule === "Full-time" ? "selected" : "" %>>
-                        Full-time
-                    </option>
-
-                    <option value="Part-time"
-                        <%= application.work_schedule === "Part-time" ? "selected" : "" %>>
-                        Part-time
-                    </option>
-
-                    <option value="Work from home"
-                        <%= application.work_schedule === "Work from home" ? "selected" : "" %>>
-                        Work from home
-                    </option>
-
-                    <option value="Other"
-                        <%= application.work_schedule === "Other" ? "selected" : "" %>>
-                        Other
-                    </option>
-
-                </select>
-
-                <br><br>
-
-                <label>Additional Notes:</label><br>
-
-                <textarea name="userNotes" rows="5" cols="40"><%= application.user_notes %></textarea>
-
-                <br><br>
-
-                <label>Application Status:</label>
-
-                <select name="applicationStatus">
-
-                    <option value="pending">Pending</option>
-
-                    <option value="withdrawn">Withdrawn</option>
-
-                </select>
-
-                <br><br>
-
-                <label>
-                    <input type="checkbox" name="agreement" required>
-                    I confirm that the information provided is correct.
-                </label>
-
-                <br><br>
-
-                <span id="errorMsg"></span>
-
-                <button type="submit">Update Application</button>
-
-                <a href="/applications">Cancel</a>
-
-            </form>
-
-        <% } else { %>
-
-            <p>This application cannot be updated.</p>
-
+      <label>Previous Pet Experience:</label>
+      <select name="experience" required>
+        <% for (const option of ["First-time pet owner", "Previously owned a pet", "Currently own a pet"]) { %>
+          <option value="<%= option %>" <%= application.previous_pet_experience === option ? "selected" : "" %>><%= option %></option>
         <% } %>
+      </select>
 
-    </main>
+      <label>Number of Household Members:</label>
+      <input type="number" name="householdMembers" value="<%= application.household_members %>" min="1" required>
 
-    <footer>
-        <p>CST336 - PawMatch</p>
-    </footer>
+      <label>Work Schedule:</label>
+      <select name="workSchedule" required>
+        <% for (const option of ["Full-time", "Part-time", "Work from home", "Other"]) { %>
+          <option value="<%= option %>" <%= application.work_schedule === option ? "selected" : "" %>><%= option %></option>
+        <% } %>
+      </select>
 
-</body>
-</html>
+      <label>Additional Notes:</label>
+      <textarea name="userNotes" rows="5"><%= application.user_notes %></textarea>
+
+      <label>Application Status:</label>
+      <select name="applicationStatus">
+        <option value="pending">Pending</option>
+        <option value="withdrawn">Withdrawn</option>
+      </select>
+
+      <label>
+        <input type="checkbox" name="agreement" required>
+        I confirm that the information provided is correct.
+      </label>
+
+      <button type="submit">Update Application</button>
+      <a href="/applications">Cancel</a>
+    </form>
+  <% } else { %>
+    <p>This application cannot be updated.</p>
+  <% } %>
+</main>
+<script src="/js/application.js" defer></script>
+<%- include("partials/footer") %>

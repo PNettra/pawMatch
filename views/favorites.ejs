@@ -1,0 +1,20 @@
+<%- include("partials/header") %>
+  <main class="container">
+    <h1>My Favorites</h1>
+    <% if (favorites.length === 0) { %>
+      <p>No favorites yet. <a href="/pets">Find a pet</a> and select Save.</p>
+    <% } %>
+    <div class="card-grid">
+      <% for (const f of favorites) { %>
+        <div class="pet-card">
+          <% if (f.pet_photo) { %><img src="<%= f.pet_photo %>" alt="Photo of <%= f.pet_name %>"><% } %>
+          <h3><%= f.pet_name %></h3>
+          <p><%= f.pet_breed %></p>
+          <a href="/pets/<%= f.pet_id %>">View Profile</a>
+          <button type="button" class="favorite-btn btn-danger" data-remove data-pet-id="<%= f.pet_id %>" data-pet-name="<%= f.pet_name %>">Remove</button>
+        </div>
+      <% } %>
+    </div>
+  </main>
+  <script src="/js/favorites.js"></script>
+<%- include("partials/footer") %>

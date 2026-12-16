@@ -4,20 +4,25 @@
     <h1>My Appointments</h1>
     <p>Here are your scheduled appointments:</p>
 
-    <!-- Appointments list -->
-    <div class="appointments">
-      <% appointments.forEach((appointment) => { %>
-        <div class="appointment">
-          <p><strong>Pet ID:</strong> <%= appointment.pet_id %></p>
-          <p><strong>Date:</strong> <%= appointment.appointment_date %></p>
-          <p><strong>Time:</strong> <%= appointment.appointment_time %></p>
-          <p><strong>Status:</strong> <%= appointment.appointment_status %></p>
-          <% if (appointment.notes) { %>
-            <p><strong>Notes:</strong> <%= appointment.notes %></p>
+    <% if (message === 'scheduled') { %><p class="success">Appointment scheduled.</p><% } %>
+    <% if (appointments.length === 0) { %>
+      <p>No appointments yet. <a href="/pets">Find a pet</a> to schedule one.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Pet ID</th><th>Date</th><th>Time</th><th>Status</th><th>Notes</th></tr>
+          <% for (const a of appointments) { %>
+            <tr>
+              <td><%= a.pet_id %></td>
+              <td><%= a.appointment_date %></td>
+              <td><%= a.appointment_time %></td>
+              <td><%= a.appointment_status %></td>
+              <td><%= a.notes %></td>
+            </tr>
           <% } %>
-        </div>
-      <% }); %>
-    </div>
+        </table>
+      </div>
+    <% } %>
   </main>
 
   <%- include("partials/footer") %>

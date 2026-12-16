@@ -1,95 +1,45 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>My Applications - PawMatch</title>
-    <link rel="stylesheet" href="/css/styles.css">
-</head>
+<%- include("partials/header") %>
+<main class="container">
+  <h1>My Adoption Applications</h1>
 
-<body>
+  <% if (message === "added") { %>
+    <p class="success">Application submitted successfully!</p>
+  <% } %>
+  <% if (message === "updated") { %>
+    <p class="success">Application updated successfully!</p>
+  <% } %>
 
-    <header>
-        <h1>PawMatch</h1>
-        <h2>My Adoption Applications</h2>
-    </header>
-
-    <nav>
-        <a href="/">Home</a>
-        <a href="/applications">My Applications</a>
-    </nav>
-
-    <main>
-
-        <% if (message === "added") { %>
-            <p>Application submitted successfully!</p>
+  <% if (applications.length === 0) { %>
+    <p>You have not submitted any adoption applications.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <tr>
+          <th>Application ID</th>
+          <th>Pet ID</th>
+          <th>Application Date</th>
+          <th>Household Members</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+        <% for (let application of applications) { %>
+          <tr>
+            <td><%= application.application_id %></td>
+            <td><a href="/pets/<%= application.pet_id %>"><%= application.pet_id %></a></td>
+            <td><%= application.dateFormatted %></td>
+            <td><%= application.household_members %></td>
+            <td><%= application.application_status %></td>
+            <td>
+              <% if (application.application_status.toLowerCase() === "pending") { %>
+                <a href="/application/edit?applicationId=<%= application.application_id %>">Update</a>
+              <% } else { %>
+                Not Available
+              <% } %>
+            </td>
+          </tr>
         <% } %>
-
-        <% if (message === "updated") { %>
-            <p>Application updated successfully!</p>
-        <% } %>
-
-        <% if (applications.length === 0) { %>
-
-            <p>You have not submitted any adoption applications.</p>
-
-        <% } else { %>
-
-            <table>
-
-                <tr>
-                    <th>Application ID</th>
-                    <th>Pet ID</th>
-                    <th>Application Date</th>
-                    <th>Household Members</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                </tr>
-
-                <% for (let application of applications) { %>
-
-                    <tr>
-
-                        <td><%= application.application_id %></td>
-
-                        <td>
-                            <a href="/pets/<%= application.pet_id %>">
-                            <%= application.pet_id %>
-                            </a>
-                        </td>
-
-                        <td><%= application.dateFormatted %></td>
-
-                        <td><%= application.household_members %></td>
-
-                        <td><%= application.application_status %></td>
-
-                        <td>
-                            <% if (application.application_status.toLowerCase() === "pending") { %>
-
-                                <a href="/application/edit?applicationId=<%= application.application_id %>">
-                                    Update
-                                </a>
-
-                            <% } else { %>
-
-                                Not Available
-
-                            <% } %>
-                        </td>
-
-                    </tr>
-
-                <% } %>
-
-            </table>
-
-        <% } %>
-
-    </main>
-
-    <footer>
-        <p>CST336 - PawMatch</p>
-    </footer>
-
-</body>
-</html>
+      </table>
+    </div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>
