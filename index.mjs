@@ -3,8 +3,20 @@ import 'dotenv/config'; // Load environment variables first
 import express from 'express';
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcrypt';
+import session from 'express-session';
 
 const app = express();
+
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: false,
+    maxAge: 1000 * 60 * 60 // 1 hour
+  }
+}));
 
 app.set('view engine', 'ejs');
 app.use(express.static('public'));
@@ -244,18 +256,13 @@ app.post('/login', async (req, res) => {
       });
     }
 
-    res.json({
-      message: 'Login successful',
-      user: {
-        user_id: user.user_id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        email: user.email,
-        phone: user.phone,
-        address: user.address,
-        housing_type: user.housing_type
-      }
-    });
+    req.session.user = {
+     user_id: user.user_id,
+     email: user.email,
+     first_name: user.first_name
+    };
+
+res.redirect('/');
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Error logging in' });
@@ -268,12 +275,32 @@ app.post('/login', async (req, res) => {
 =============================================
 */
 
+app.get('/appointments', (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+  
+  res.render('appointments', {
+    pageTitle: 'Appointments - PawMatch',
+    currentPage: 'appointments',
+  });
+});
+
 // Schedule Appointment Route
 app.post('/appointments', async (req, res) => {
-  const {user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes
+
+  if (!req.session.user) {
+    return res.status(401).json({
+      error: 'You must be logged in to schedule an appointment.'
+    });
+  }
+
+  const { user_id } = req.session.user;
+
+  const {pet_external_id, shelter_external_id, appointment_date, appointment_time, notes
   } = req.body;
 
-  if (!user_id || !pet_external_id || !shelter_external_id || !appointment_date || !appointment_time || !appointment_status) {
+  if (!pet_external_id || !shelter_external_id || !appointment_date || !appointment_time) {
     return res.status(400).json({
       error: 'Please fill required fields.'
     });
@@ -286,7 +313,7 @@ app.post('/appointments', async (req, res) => {
        (user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes
+        user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, 'scheduled', notes || null
       ]
     );
 
@@ -303,9 +330,6 @@ app.post('/appointments', async (req, res) => {
     res.status(500).json({ error: 'Error scheduling appointment' });
   }
 });
-
-
-app.listen(3000, () => console.log('Server running on port 3000'));
 
 app.listen(3000, () => {
   console.log("Express server running")
