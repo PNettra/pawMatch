@@ -42,6 +42,17 @@
         <label><input type="radio" name="gender" value="Female" /> Female</label>
       </fieldset>
 
+      <label for="zip">ZIP code:</label>
+      <input type="text" id="zip" name="zip" inputmode="numeric" maxlength="5" placeholder="e.g. 93955" />
+
+      <label for="miles">Within:</label>
+      <select id="miles" name="miles">
+        <option value="10">10 miles</option>
+        <option value="25" selected>25 miles</option>
+        <option value="50">50 miles</option>
+        <option value="100">100 miles</option>
+      </select>
+
       <button type="submit">Search</button>
     </form>
 
