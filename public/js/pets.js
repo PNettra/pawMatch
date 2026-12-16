@@ -93,7 +93,18 @@ function renderPets(pets) {
     link.href = `/pets/${pet.petId}`; // Pet profile page (Linda's part)
     link.textContent = 'View Profile';
 
-    card.append(img, name, breed, details, link);
+
+    const appoointmentLink = document.createElement('a');
+
+    const appointmentParams = new URLSearchParams(
+      { pet_id: pet.petId,
+        shelter_id: pet.shelterId
+      }
+    );
+    appoointmentLink.href = `/appointments?${appointmentParams.toString()}`;
+    appoointmentLink.textContent = 'Schedule Appointment';
+
+    card.append(img, name, breed, details, link, appoointmentLink);
     results.appendChild(card);
   }
 }

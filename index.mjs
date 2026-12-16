@@ -66,8 +66,12 @@ const RESCUEGROUPS_URL = 'https://api.rescuegroups.org/v5/public';
 function buildPetObject(animal) {
   const a = animal.attributes;
 
+  const orgs = animal.relationships?.orgs?.data ?? [];
+  const organization = Array.isArray(orgs) ? orgs[0] : orgs;
+
   return {
     petId: animal.id,
+    shelterId: organization?.id ?? 'Unknown',
     petName: a.name,
     petBreed: a.breedPrimary ?? 'Unknown',
     petAge: a.ageGroup ?? 'Unknown',
@@ -83,7 +87,7 @@ app.get('/api/pets/all', async (req, res) => {
   const limit = Number(req.query.limit) || 20;
 
   try {
-    const url = `${RESCUEGROUPS_URL}/animals/search/available/haspic/?limit=${limit}&page=${page}`;
+    const url = `${RESCUEGROUPS_URL}/animals/search/available/haspic/?limit=${limit}&page=${page}&include=orgs`;
 
     const response = await fetch(url, {
       headers: {
@@ -298,6 +302,8 @@ app.get('/appointments', (req, res) => {
   res.render('appointments', {
     pageTitle: 'Appointments - PawMatch',
     currentPage: 'appointments',
+    pet_id: req.query.pet_id,
+    shelter_id: req.query.shelter_id,
   });
 });
 
@@ -312,10 +318,10 @@ app.post('/appointments', async (req, res) => {
 
   const { user_id } = req.session.user;
 
-  const {pet_external_id, shelter_external_id, appointment_date, appointment_time, notes
+  const {pet_id, shelter_id, appointment_date, appointment_time, notes
   } = req.body;
 
-  if (!pet_external_id || !shelter_external_id || !appointment_date || !appointment_time) {
+  if (!pet_id || !shelter_id || !appointment_date || !appointment_time) {
     return res.status(400).json({
       error: 'Please fill required fields.'
     });
@@ -325,17 +331,15 @@ app.post('/appointments', async (req, res) => {
 
     const [result] = await pool.execute(
       `INSERT INTO appointments
-       (user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes)
+       (user_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, 'scheduled', notes || null
+        user_id, pet_id, shelter_id, appointment_date, appointment_time, 'scheduled', notes || null
       ]
     );
 
-    res.status(201).json({
-      message: 'Appointment scheduled successfully',
-      appointment_id: result.insertId
-    });
+    res.redirect('/');
+
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Appointment already scheduled' });
@@ -343,6 +347,33 @@ app.post('/appointments', async (req, res) => {
 
     console.error(error);
     res.status(500).json({ error: 'Error scheduling appointment' });
+  }
+});
+
+//View My Appointments Route
+app.get('/myAppointments', async (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+
+  const { user_id } = req.session.user;
+
+  try {
+    const [appointments] = await pool.execute(
+      `SELECT appointment_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes
+       FROM appointments
+       WHERE user_id = ?`,
+      [user_id]
+    );
+
+    res.render('myAppointments', {
+      pageTitle: 'My Appointments - PawMatch',
+      currentPage: 'myAppointments',
+      appointments: appointments
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error fetching appointments' });
   }
 });
 
