@@ -4,7 +4,7 @@
     <h1>Login</h1>
     <p>Please enter your credentials to access your account.</p>
 
-    <!-- Login form -->
+    <% if (typeof message !== 'undefined' && message === 'registered') { %><p class="success">Account created. Log in to continue.</p><% } %>
     <form method="POST" action="/login">
       <div class="form-group">
         <label for="email">Email:</label>

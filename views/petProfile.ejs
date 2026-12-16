@@ -1,136 +1,54 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Pet Profile - PawMatch</title>
-    <link rel="stylesheet" href="/css/styles.css">
-</head>
+<%- include("partials/header") %>
+<main class="container">
+  <h2><%= pet.attributes.name %></h2>
 
-<body>
+  <div class="petProfile">
+    <div class="petPicture">
+      <% if (pictures.length > 0) { %>
+        <img src="<%= pictures[0].large?.url || pictures[0].original?.url || pictures[0].small?.url || pet.attributes.pictureThumbnailUrl %>"
+             alt="<%= pet.attributes.name %>" width="300">
+      <% } else if (pet.attributes.pictureThumbnailUrl) { %>
+        <img src="<%= pet.attributes.pictureThumbnailUrl %>"
+             alt="<%= pet.attributes.name %>" width="300">
+      <% } else { %>
+        <p>No picture available.</p>
+      <% } %>
+    </div>
 
-    <header>
-        <h1>PawMatch</h1>
-        <h2>Pet Profile</h2>
-    </header>
+    <div class="petInformation">
+      <p><strong>Name:</strong> <%= pet.attributes.name %></p>
+      <p><strong>Species:</strong> <%= species %></p>
+      <p><strong>Breed:</strong> <%= pet.attributes.breedPrimary || pet.attributes.breedString || "Unknown" %></p>
+      <p><strong>Age:</strong> <%= pet.attributes.ageGroup || "Unknown" %></p>
+      <p><strong>Gender:</strong> <%= pet.attributes.sex || "Unknown" %></p>
+      <p><strong>Size:</strong> <%= pet.attributes.sizeGroup || "Unknown" %></p>
+      <p><strong>Shelter:</strong> <%= shelter || "Unknown" %></p>
+    </div>
+  </div>
 
-    <nav>
-        <a href="/">Home</a>
-        <a href="/applications">My Applications</a>
-    </nav>
+  <h2>About Me</h2>
+  <p><%= pet.attributes.descriptionText || "No description available." %></p>
 
-    <main>
+  <h2>Additional Breed Information</h2>
+  <% if (breedInfo) { %>
+    <p><strong>Breed:</strong> <%= breedInfo.name %></p>
+    <p><strong>Description:</strong> <%= breedInfo.description %></p>
+    <% if (breedInfo.life) { %>
+      <p><strong>Life Expectancy:</strong> <%= breedInfo.life.min %> - <%= breedInfo.life.max %> years</p>
+    <% } %>
+    <p><strong>Hypoallergenic:</strong> <%= breedInfo.hypoallergenic ? 'Yes' : 'No' %></p>
+  <% } else { %>
+    <p>Additional breed information is not available.</p>
+  <% } %>
 
-        <h2><%= pet.attributes.name %></h2>
+  <button type="button" class="favorite-btn <%= isFavorite ? 'saved' : '' %>" aria-pressed="<%= isFavorite %>"
+    data-pet-id="<%= pet.id %>" data-pet-name="<%= pet.attributes.name %>"
+    data-pet-breed="<%= pet.attributes.breedPrimary || '' %>" data-pet-photo="<%= pet.attributes.pictureThumbnailUrl || '' %>"><%= isFavorite ? '♥ Saved' : '♡ Save' %></button>
 
-        <div class="petProfile">
-
-            <div class="petPicture">
-
-                <% if (pictures.length > 0) { %>
-
-                    <img src="<%= pictures[0].large?.url || pictures[0].original?.url || pictures[0].small?.url || pet.attributes.pictureThumbnailUrl %>"
-                         alt="<%= pet.attributes.name %>" width="300">
-
-                <% } else if (pet.attributes.pictureThumbnailUrl) { %>
-
-                    <img src="<%= pet.attributes.pictureThumbnailUrl %>"
-                         alt="<%= pet.attributes.name %>" width="300">
-
-                <% } else { %>
-
-                    <p>No picture available.</p>
-
-                <% } %>
-
-            </div>
-
-            <div class="petInformation">
-
-                <p><strong>Name:</strong>
-                    <%= pet.attributes.name %>
-                </p>
-
-                <p><strong>Species:</strong>
-                    <%= species %>
-                </p>
-
-                <p><strong>Breed:</strong>
-                    <%= pet.attributes.breedPrimary || pet.attributes.breedString || "Unknown" %>
-                </p>
-
-                <p><strong>Age:</strong>
-                    <%= pet.attributes.ageGroup || "Unknown" %>
-                </p>
-
-                <p><strong>Gender:</strong>
-                    <%= pet.attributes.sex || "Unknown" %>
-                </p>
-
-                <p><strong>Size:</strong>
-                    <%= pet.attributes.sizeGroup || "Unknown" %>
-                </p>
-
-                <p><strong>Shelter:</strong>
-                    <%= shelter || "Unknown" %>
-                </p>
-
-            </div>
-
-        </div>
-
-        <h2>About Me</h2>
-
-        <p>
-            <%= pet.attributes.descriptionText || "No description available." %>
-        </p>
-
-        <h2>Additional Breed Information</h2>
-
-        <% if (breedInfo) { %>
-
-            <p><strong>Breed:</strong>
-                <%= breedInfo.name %>
-            </p>
-
-            <p><strong>Description:</strong>
-                <%= breedInfo.description %>
-            </p>
-
-            <% if (breedInfo.life) { %>
-
-                <p><strong>Life Expectancy:</strong>
-                    <%= breedInfo.life.min %> -
-                    <%= breedInfo.life.max %> years
-                </p>
-
-            <% } %>
-
-            <p><strong>Hypoallergenic:</strong>
-
-                <% if (breedInfo.hypoallergenic) { %>
-                    Yes
-                <% } else { %>
-                    No
-                <% } %>
-
-            </p>
-
-        <% } else { %>
-
-            <p>Additional breed information is not available.</p>
-
-        <% } %>
-
-        <a class="button"
-           href="/application/new?petId=<%= pet.id %>&petName=<%= encodeURIComponent(pet.attributes.name) %>">
-        Apply for Adoption
-        </a>
-
-    </main>
-
-    <footer>
-        <p>CST336 - PawMatch</p>
-    </footer>
-
-</body>
-</html>
+  <a class="button"
+     href="/application/new?petId=<%= pet.id %>&petName=<%= encodeURIComponent(pet.attributes.name) %>">
+    Apply for Adoption
+  </a>
+</main>
+<script src="/js/favorites.js"></script>
+<%- include("partials/footer") %>

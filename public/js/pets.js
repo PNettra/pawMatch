@@ -62,7 +62,7 @@ async function loadPets() {
     }
 
     numPages = data.num_pages;
-    renderPets(data.pets);
+    renderPets(data.pets, await savedPets);
     updatePaginationBar();
   } catch (error) {
     console.error('Pet search failed:', error);
@@ -71,7 +71,7 @@ async function loadPets() {
 }
 
 // Builds a card for each pet
-function renderPets(pets) {
+function renderPets(pets, saved) {
   const results = document.querySelector('#pet-results');
   const message = document.querySelector('#results-message');
   results.replaceChildren();
@@ -124,7 +124,15 @@ function renderPets(pets) {
     appoointmentLink.href = `/appointments?${appointmentParams.toString()}`;
     appoointmentLink.textContent = 'Schedule Appointment';
 
-    card.append(img, name, breed, details, distance, link, appoointmentLink);
+    const favorite = document.createElement('button');
+    favorite.type = 'button';
+    favorite.className = 'favorite-btn';
+    Object.assign(favorite.dataset, {
+      petId: pet.petId, petName: pet.petName, petBreed: pet.petBreed, petPhoto: pet.petPhoto,
+    });
+    setFavoriteState(favorite, saved.has(String(pet.petId)));
+
+    card.append(img, name, breed, details, distance, link, appoointmentLink, favorite);
     results.appendChild(card);
   }
 }

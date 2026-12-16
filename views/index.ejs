@@ -1,9 +1,13 @@
 <%- include("partials/header") %>
 
   <main class="container">
-    <h1>Find your new best friend</h1>
-    <p>Browse adoptable pets from shelters near you.</p>
-    <a href="/pets">Find Pets</a>
+    <section class="hero-banner">
+      <div>
+        <h1>Find your new <span class="highlight">best friend</span></h1>
+        <p>Browse adoptable pets from shelters near you.</p>
+      </div>
+      <button onclick="window.location.href='/pets'" class="btn btn-primary">Find Pets</button>
+    </section>
   </main>
 
   <%- include("partials/footer") %>

@@ -14,6 +14,7 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
+    sameSite: 'lax',
     secure: false,
     maxAge: 1000 * 60 * 60 // 1 hour
   }
@@ -29,6 +30,16 @@ app.use(express.static('public'));
 
 //for Express to get values using POST method
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+
+// True only if every field is non-blank text
+const filled = (...values) => values.every((v) => typeof v === 'string' && v.trim() !== '');
+const EXPERIENCE = ['First-time pet owner', 'Previously owned a pet', 'Currently own a pet'];
+const SCHEDULES = ['Full-time', 'Part-time', 'Work from home', 'Other'];
+const validApplication = (b) => EXPERIENCE.includes(b.experience) && SCHEDULES.includes(b.workSchedule)
+  && Number.isInteger(Number(b.householdMembers)) && Number(b.householdMembers) >= 1 && b.agreement === 'on';
+const page = (res, view, title, extra = {}) =>
+  res.render(view, { pageTitle: `${title} - PawMatch`, currentPage: view, ...extra });
 
 //setting up database connection pool
 const pool = mysql.createPool({
@@ -210,6 +221,7 @@ app.get("/register", (req, res) => {
   res.render("register", {
     pageTitle: "Register - PawMatch",
     currentPage: "register",
+    error: req.query.error,
   });
 });
 
@@ -217,6 +229,7 @@ app.get("/login", (req, res) => {
   res.render("login", {
     pageTitle: "Login - PawMatch",
     currentPage: "login",
+    message: req.query.message,
   });
 });
 
@@ -225,16 +238,14 @@ app.post('/register', async (req, res) => {
   const { first_name, last_name, email, password, phone, address, housing_type
   } = req.body;
 
-  if (!first_name || !last_name || !email || !password || !phone || !address || !housing_type) {
-    return res.status(400).json({
-      error: 'All fields are required.'
-    });
+  if (!filled(first_name, last_name, email, password, phone, address, housing_type) || password.length < 8) {
+    return page(res.status(400), 'register', 'Register', { error: 'Fill in every field. Passwords need at least 8 characters.' });
   }
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const [result] = await pool.execute(
+    await pool.execute(
       `INSERT INTO users
        (first_name, last_name, email, password_hash, phone, address, housing_type)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -243,11 +254,11 @@ app.post('/register', async (req, res) => {
       ]
     );
 
-    res.redirect('/');
+    res.redirect('/login?message=registered');
 
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ error: 'Email already registered' });
+      return page(res.status(409), 'register', 'Register', { error: 'That email is already registered.' });
     }
 
     console.error(error);
@@ -276,9 +287,7 @@ app.post('/login', async (req, res) => {
     const user = rows[0];
 
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({
-        error: 'Invalid email or password'
-      });
+      return page(res.status(401), 'login', 'Login', { error: 'Invalid email or password.' });
     }
 
     req.session.user = {
@@ -321,6 +330,7 @@ app.get('/appointments', (req, res) => {
     currentPage: 'appointments',
     pet_id: req.query.pet_id,
     shelter_id: req.query.shelter_id,
+    today: new Date().toLocaleDateString('en-CA'),
   });
 });
 
@@ -338,15 +348,17 @@ app.post('/appointments', async (req, res) => {
   const { pet_id, shelter_id, appointment_date, appointment_time, notes
   } = req.body;
 
-  if (!pet_id || !shelter_id || !appointment_date || !appointment_time) {
-    return res.status(400).json({
-      error: 'Please fill required fields.'
+  if (!filled(pet_id, shelter_id, appointment_date, appointment_time)
+      || !(new Date(`${appointment_date}T${appointment_time}`) > new Date())) {
+    return page(res.status(400), 'appointments', 'Appointments', {
+      pet_id, shelter_id, today: new Date().toLocaleDateString('en-CA'),
+      error: 'Choose a pet and a date and time in the future.'
     });
   }
 
   try {
 
-    const [result] = await pool.execute(
+    await pool.execute(
       `INSERT INTO appointments
        (user_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -355,7 +367,7 @@ app.post('/appointments', async (req, res) => {
       ]
     );
 
-    res.redirect('/');
+    res.redirect('/myAppointments?message=scheduled');
 
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
@@ -377,7 +389,7 @@ app.get('/myAppointments', async (req, res) => {
 
   try {
     const [appointments] = await pool.execute(
-      `SELECT appointment_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes
+      `SELECT appointment_id, pet_id, shelter_id, DATE_FORMAT(appointment_date, '%Y-%m-%d') AS appointment_date, appointment_time, appointment_status, notes
        FROM appointments
        WHERE user_id = ?`,
       [user_id]
@@ -386,7 +398,8 @@ app.get('/myAppointments', async (req, res) => {
     res.render('myAppointments', {
       pageTitle: 'My Appointments - PawMatch',
       currentPage: 'myAppointments',
-      appointments: appointments
+      appointments: appointments,
+      message: req.query.message
     });
   } catch (error) {
     console.error(error);
@@ -491,8 +504,16 @@ app.get("/pets/:petId", async (req, res) => {
         breedInfo = await getBreedInfo(
             pet.attributes.breedPrimary || pet.attributes.breedString).catch(() => null);
     }
-    
+
+    let isFavorite = false;
+    if (req.session.user) {
+        const [rows] = await pool.execute('SELECT 1 FROM favorites WHERE user_id = ? AND pet_id = ?',
+            [req.session.user.user_id, pet.id]);
+        isFavorite = rows.length > 0;
+    }
+
     res.render("petProfile", {
+        isFavorite,
         "pet": pet,
         "pictures": pictures,
         "species": species,
@@ -509,8 +530,6 @@ app.get("/application/new", (req, res) => {
     if (!req.session.user) {
         return res.redirect("/login");
     }
-
-    let userId = req.session.user.user_id;
 
     let petId = req.query.petId;
     let petName = req.query.petName;
@@ -531,7 +550,11 @@ app.post("/application/new", async (req, res) => {
     }
 
     let userId = req.session.user.user_id;
-  
+
+    if (!filled(req.body.petId) || !validApplication(req.body)) {
+        return res.status(400).send("Please go back and complete every required field.");
+    }
+
     let sql = `INSERT INTO adoption_applications 
                (user_id, pet_id, application_date,
                 previous_pet_experience,
@@ -586,7 +609,7 @@ app.get("/application/edit", async (req, res) => {
     }
 
     let userId = req.session.user.user_id;
-  
+
     let applicationId = req.query.applicationId;
 
     let sql = `SELECT * FROM adoption_applications
@@ -616,6 +639,10 @@ app.post("/application/edit", async (req, res) => {
 
     let userId = req.session.user.user_id;
 
+    if (!validApplication(req.body) || !['pending', 'withdrawn'].includes(req.body.applicationStatus)) {
+        return res.status(400).send("Please go back and complete every required field.");
+    }
+
     let sql = `UPDATE adoption_applications
         SET previous_pet_experience = ?,
         household_members = ?,
@@ -644,6 +671,47 @@ app.post("/application/edit", async (req, res) => {
 
     res.redirect("/applications?message=updated");
 
+});
+
+app.get('/favorites', async (req, res) => {
+  if (!req.session.user) return res.redirect('/login');
+  const [favorites] = await pool.execute(
+    'SELECT * FROM favorites WHERE user_id = ? ORDER BY created_at DESC', [req.session.user.user_id]);
+  page(res, 'favorites', 'Favorites', { favorites });
+});
+
+app.use('/api/favorites', (req, res, next) =>
+  req.session.user ? next() : res.status(401).json({ error: 'Please log in.' }));
+
+app.get('/api/favorites', async (req, res) => {
+  const [rows] = await pool.execute('SELECT pet_id FROM favorites WHERE user_id = ?', [req.session.user.user_id]);
+  res.json({ petIds: rows.map((r) => String(r.pet_id)) });
+});
+
+app.post('/api/favorites', async (req, res) => {
+  const { petId, petName, petBreed, petPhoto } = req.body ?? {};
+  if (!filled(petId, petName) || !/^\d+$/.test(petId)) {
+    return res.status(400).json({ error: 'Pet information is incomplete.' });
+  }
+  try {
+    await pool.execute(
+      'INSERT INTO favorites (user_id, pet_id, pet_name, pet_breed, pet_photo) VALUES (?, ?, ?, ?, ?)',
+      [req.session.user.user_id, petId, petName, petBreed || null,
+        String(petPhoto).startsWith('https://') ? petPhoto : null]);
+    res.status(201).json({ message: `${petName} added to your favorites.` });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: `${petName} is already in your favorites.` });
+    }
+    console.error(error);
+    res.status(500).json({ error: 'Could not save favorite.' });
+  }
+});
+
+app.delete('/api/favorites/:petId', async (req, res) => {
+  await pool.execute('DELETE FROM favorites WHERE user_id = ? AND pet_id = ?',
+    [req.session.user.user_id, req.params.petId]);
+  res.json({ message: 'Removed from your favorites.' });
 });
 
 app.listen(3000, () => {
