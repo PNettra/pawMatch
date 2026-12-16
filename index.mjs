@@ -7,6 +7,7 @@ import session from 'express-session';
 
 const app = express();
 
+//Session Implementation
 app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
@@ -17,6 +18,11 @@ app.use(session({
     maxAge: 1000 * 60 * 60 // 1 hour
   }
 }));
+//Make user data available in all views
+app.use((req, res, next) => {
+  res.locals.user = req.session.user || null;
+  next();
+});
 
 app.set('view engine', 'ejs');
 app.use(express.static('public'));
@@ -265,6 +271,17 @@ res.redirect('/');
     console.error(error);
     res.status(500).json({ error: 'Error logging in' });
   }
+});
+
+app.post('/logout', (req, res) => {
+  req.session.destroy(err => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ error: 'Error occurred while logging out' });
+    }
+    res.clearCookie('connect.sid');
+    res.redirect('/');
+  });
 });
 
 /*
