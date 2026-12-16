@@ -2,8 +2,27 @@ import 'dotenv/config'; // Load environment variables first
 
 import express from 'express';
 import mysql from 'mysql2/promise';
+import bcrypt from 'bcrypt';
+import session from 'express-session';
 
 const app = express();
+
+//Session Implementation
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: false,
+    maxAge: 1000 * 60 * 60 // 1 hour
+  }
+}));
+//Make user data available in all views
+app.use((req, res, next) => {
+  res.locals.user = req.session.user || null;
+  next();
+});
 
 app.set('view engine', 'ejs');
 app.use(express.static('public'));
@@ -13,10 +32,10 @@ app.use(express.urlencoded({ extended: true }));
 
 //setting up database connection pool
 const pool = mysql.createPool({
-  host: "o3iyl77734b9n3tg.cbetxkdyhwsb.us-east-1.rds.amazonaws.com",
-  user: "pd4mhjlhe0by8g2r",
-  password: "xj2ly1atgyfps433",
-  database: "vixix63f8vhf6bgi",
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
   connectionLimit: 10,
   waitForConnections: true
 });
@@ -47,8 +66,12 @@ const RESCUEGROUPS_URL = 'https://api.rescuegroups.org/v5/public';
 function buildPetObject(animal) {
   const a = animal.attributes;
 
+  const orgs = animal.relationships?.orgs?.data ?? [];
+  const organization = Array.isArray(orgs) ? orgs[0] : orgs;
+
   return {
     petId: animal.id,
+    shelterId: organization?.id ?? 'Unknown',
     petName: a.name,
     petBreed: a.breedPrimary ?? 'Unknown',
     petAge: a.ageGroup ?? 'Unknown',
@@ -64,7 +87,7 @@ app.get('/api/pets/all', async (req, res) => {
   const limit = Number(req.query.limit) || 20;
 
   try {
-    const url = `${RESCUEGROUPS_URL}/animals/search/available/haspic/?limit=${limit}&page=${page}`;
+    const url = `${RESCUEGROUPS_URL}/animals/search/available/haspic/?limit=${limit}&page=${page}&include=orgs`;
 
     const response = await fetch(url, {
       headers: {
@@ -160,6 +183,199 @@ app.get("/dbTest", async (req, res) => {
     res.status(500).send("Database error");
   }
 });//dbTest
+
+/*
+=============================================
+  Bycrypt Authentication Routes
+=============================================
+*/
+app.get("/register", (req, res) => {
+  res.render("register", {
+    pageTitle: "Register - PawMatch",
+    currentPage: "register",
+  });
+});
+
+app.get("/login", (req, res) => {
+  res.render("login", {
+    pageTitle: "Login - PawMatch",
+    currentPage: "login",
+  });
+});
+
+// Register Route
+app.post('/register', async (req, res) => {
+  const {first_name,last_name,email,password,phone,address,housing_type
+  } = req.body;
+
+  if (!first_name || !last_name || !email || !password || !phone || !address || !housing_type) {
+    return res.status(400).json({
+      error: 'All fields are required.'
+    });
+  }
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const [result] = await pool.execute(
+      `INSERT INTO users
+       (first_name, last_name, email, password_hash, phone, address, housing_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        first_name,last_name,email,passwordHash,phone,address,housing_type
+      ]
+    );
+
+    res.redirect('/');
+
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+
+    console.error(error);
+    res.status(500).json({ error: 'Error registering user' });
+  }
+});
+
+// Login Route
+app.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      error: 'Email and password are required'
+    });
+  }
+
+  try {
+    const [rows] = await pool.execute(
+      `SELECT user_id, first_name, last_name, email, password_hash, phone, address, housing_type
+       FROM users
+       WHERE email = ?`,
+      [email]
+    );
+
+    const user = rows[0];
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({
+        error: 'Invalid email or password'
+      });
+    }
+
+    req.session.user = {
+     user_id: user.user_id,
+     email: user.email,
+     first_name: user.first_name
+    };
+
+res.redirect('/');
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error logging in' });
+  }
+});
+
+app.post('/logout', (req, res) => {
+  req.session.destroy(err => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ error: 'Error occurred while logging out' });
+    }
+    res.clearCookie('connect.sid');
+    res.redirect('/');
+  });
+});
+
+/*
+=============================================
+  Appointment Scheduling Routes
+=============================================
+*/
+
+app.get('/appointments', (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+
+  res.render('appointments', {
+    pageTitle: 'Appointments - PawMatch',
+    currentPage: 'appointments',
+    pet_id: req.query.pet_id,
+    shelter_id: req.query.shelter_id,
+  });
+});
+
+// Schedule Appointment Route
+app.post('/appointments', async (req, res) => {
+
+  if (!req.session.user) {
+    return res.status(401).json({
+      error: 'You must be logged in to schedule an appointment.'
+    });
+  }
+
+  const { user_id } = req.session.user;
+
+  const {pet_id, shelter_id, appointment_date, appointment_time, notes
+  } = req.body;
+
+  if (!pet_id || !shelter_id || !appointment_date || !appointment_time) {
+    return res.status(400).json({
+      error: 'Please fill required fields.'
+    });
+  }
+
+  try {
+
+    const [result] = await pool.execute(
+      `INSERT INTO appointments
+       (user_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        user_id, pet_id, shelter_id, appointment_date, appointment_time, 'scheduled', notes || null
+      ]
+    );
+
+    res.redirect('/');
+
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Appointment already scheduled' });
+    }
+
+    console.error(error);
+    res.status(500).json({ error: 'Error scheduling appointment' });
+  }
+});
+
+//View My Appointments Route
+app.get('/myAppointments', async (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+
+  const { user_id } = req.session.user;
+
+  try {
+    const [appointments] = await pool.execute(
+      `SELECT appointment_id, pet_id, shelter_id, appointment_date, appointment_time, appointment_status, notes
+       FROM appointments
+       WHERE user_id = ?`,
+      [user_id]
+    );
+
+    res.render('myAppointments', {
+      pageTitle: 'My Appointments - PawMatch',
+      currentPage: 'myAppointments',
+      appointments: appointments
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error fetching appointments' });
+  }
+});
 
 app.listen(3000, () => {
   console.log("Express server running")

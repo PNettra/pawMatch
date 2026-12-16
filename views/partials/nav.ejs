@@ -10,9 +10,20 @@
       href="/favorites">Favorites</a>
     <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'applications' ? 'active' : '' %>"
       href="/applications">Applications</a>
-    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'appointments' ? 'active' : '' %>"
-      href="/appointments">Appointments</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'myAppointments' ? 'active' : '' %>"
+      href="/myAppointments"> MyAppointments</a>
+    <% if (!user) { %>  
     <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'login' ? 'active' : '' %>"
       href="/login">Login</a>
+    <a class="nav-item <%= typeof currentPage !== 'undefined' && currentPage === 'register' ? 'active' : '' %>"
+      href="/register">Register</a>
+      <% } else { %>
+        <span class="nav-item">
+          Welcome, <%= user.first_name %>
+        </span>
+    <form method="POST" action="/logout" style="display: inline;">
+      <button type="submit" class="nav-item">Sign Out</button>
+    </form>
+    <% } %>
   </div>
 </nav>
