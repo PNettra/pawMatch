@@ -216,10 +216,8 @@ app.post('/register', async (req, res) => {
       ]
     );
 
-    res.status(201).json({
-      message: 'User registered successfully',
-      user_id: result.insertId
-    });
+    res.redirect('/');
+
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Email already registered' });
@@ -279,7 +277,7 @@ app.get('/appointments', (req, res) => {
   if (!req.session.user) {
     return res.redirect('/login');
   }
-  
+
   res.render('appointments', {
     pageTitle: 'Appointments - PawMatch',
     currentPage: 'appointments',
