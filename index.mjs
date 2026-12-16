@@ -2,8 +2,7 @@ import 'dotenv/config'; // Load environment variables first
 
 import express from 'express';
 import mysql from 'mysql2/promise';
-import bycrypt from 'bcrypt';
-require('dotenv').config();
+import bcrypt from 'bcrypt';
 
 const app = express();
 
@@ -168,8 +167,19 @@ app.get("/dbTest", async (req, res) => {
   Bycrypt Authentication Routes
 =============================================
 */
+app.get("/register", (req, res) => {
+  res.render("register", {
+    pageTitle: "Register - PawMatch",
+    currentPage: "register",
+  });
+});
 
-let users = []; // This is just an in-memory store, typically this would be a database
+app.get("/login", (req, res) => {
+  res.render("login", {
+    pageTitle: "Login - PawMatch",
+    currentPage: "login",
+  });
+});
 
 // Register Route
 app.post('/register', async (req, res) => {
@@ -251,6 +261,49 @@ app.post('/login', async (req, res) => {
     res.status(500).json({ error: 'Error logging in' });
   }
 });
+
+/*
+=============================================
+  Appointment Scheduling Routes
+=============================================
+*/
+
+// Schedule Appointment Route
+app.post('/appointments', async (req, res) => {
+  const {user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes
+  } = req.body;
+
+  if (!user_id || !pet_external_id || !shelter_external_id || !appointment_date || !appointment_time || !appointment_status) {
+    return res.status(400).json({
+      error: 'Please fill required fields.'
+    });
+  }
+
+  try {
+
+    const [result] = await pool.execute(
+      `INSERT INTO appointments
+       (user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        user_id, pet_external_id, shelter_external_id, appointment_date, appointment_time, appointment_status, notes
+      ]
+    );
+
+    res.status(201).json({
+      message: 'Appointment scheduled successfully',
+      appointment_id: result.insertId
+    });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Appointment already scheduled' });
+    }
+
+    console.error(error);
+    res.status(500).json({ error: 'Error scheduling appointment' });
+  }
+});
+
 
 app.listen(3000, () => console.log('Server running on port 3000'));
 
