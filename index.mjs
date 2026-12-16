@@ -377,6 +377,139 @@ app.get('/myAppointments', async (req, res) => {
   }
 });
 
+//Application Form
+app.get("/application/new", (req, res) => {
+
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let petId = req.query.petId;
+    let petName = req.query.petName;
+
+    res.render("newApplication", {
+        "petId": petId,
+        "petName": petName,
+        "pageTitle": "Adoption Application - PawMatch",
+        "currentPage": "pets"
+    });
+
+});
+
+//Submitting application
+app.post("/application/new", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+  
+    let sql = `INSERT INTO adoption_applications 
+               (user_id, pet_id, application_date,
+                previous_pet_experience,
+                household_members, work_schedule, 
+                application_status, user_notes)
+                VALUES (?, ?, CURDATE(), ?, ?, ?, ?, ?)`;
+
+    let params = [
+        userId,
+        req.body.petId,
+        req.body.experience,
+        req.body.householdMembers,
+        req.body.workSchedule,
+        "pending",
+        req.body.userNotes || ""
+    ];
+
+    await pool.query(sql, params);
+    res.redirect("/applications?message=added")
+});
+
+//Get applications
+app.get("/applications", async (req, res) => {
+
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let sql = `SELECT *,
+        DATE_FORMAT(application_date, '%Y-%m-%d') AS dateFormatted
+        FROM adoption_applications
+        WHERE user_id = ?
+        ORDER BY application_date DESC`;
+
+    let [rows] = await pool.query(sql, [userId]);
+
+    res.render("applicationList", {
+        "applications": rows,
+        "message": req.query.message,
+        "pageTitle": "My Applications - PawMatch",
+        "currentPage": "applications"
+    });
+
+});
+
+//Edit application
+app.get("/application/edit", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+  
+    let applicationId = req.query.applicationId;
+
+    let sql = `SELECT * FROM adoption_applications
+               WHERE application_id = ?
+               AND user_id = ?`;
+
+    let params = [applicationId, userId];
+
+    let [rows] = await pool.query(sql, params);
+
+    if (rows.length === 0) {
+        return res.status(404).send("No application found!");
+    }
+
+    res.render("editApplication", {
+        "applicationInfo": rows,
+        "pageTitle": "Edit Application - PawMatch",
+        "currentPage": "applications"
+    });
+});
+
+//Update the application
+app.post("/application/edit", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let sql = `UPDATE adoption_applications
+        SET previous_pet_experience = ?,
+        household_members = ?,
+        work_schedule = ?,
+        user_notes = ?,
+        application_status = ?
+        WHERE application_id = ?
+        AND user_id = ?
+        AND LOWER(application_status) = 'pending'`;
+
+    let params = [
+        req.body.experience,
+        req.body.householdMembers,
+        req.body.workSchedule,
+        req.body.userNotes || "",
+        req.body.applicationStatus,
+        req.body.applicationId,
+        userId
+    ];
+
+    let [result] = await pool.query(sql, params);
+
+    if (result.affectedRows === 0) {
+        return res.send("Application cannot be updated!");
+    }
+
+    res.redirect("/applications?message=updated");
+
+});
+
 app.listen(3000, () => {
   console.log("Express server running")
 })

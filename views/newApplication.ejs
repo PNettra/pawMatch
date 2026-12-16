@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Adoption Application - PawMatch</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="/js/application.js" defer></script>
+</head>
+
+<body>
+
+    <header>
+        <h1>PawMatch</h1>
+        <h2>Adoption Application</h2>
+    </header>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/applications">My Applications</a>
+    </nav>
+
+    <main>
+
+        <h2>Apply to Adopt <%= petName %></h2>
+
+        <form id="applicationForm"
+              action="/application/new" method="POST">
+
+            <input type="hidden" name="petId"
+                   value="<%= petId %>">
+
+            <label>Previous Pet Experience:</label>
+
+            <select name="experience" required>
+                <option value="">Select Experience</option>
+                <option value="First-time pet owner">
+                    First-time pet owner
+                </option>
+                <option value="Previously owned a pet">
+                    Previously owned a pet
+                </option>
+                <option value="Currently own a pet">
+                    Currently own a pet
+                </option>
+            </select>
+
+            <br><br>
+
+            <label>Number of Household Members:</label>
+
+            <input type="number" name="householdMembers"
+                   min="1" required>
+
+            <br><br>
+
+            <label>Work Schedule:</label>
+
+            <select name="workSchedule" required>
+                <option value="">Select Work Schedule</option>
+                <option value="Full-time">Full-time</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Work from home">Work from home</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <br><br>
+
+            <label>Additional Notes:</label><br>
+
+            <textarea name="userNotes"
+                      rows="5" cols="40"></textarea>
+
+            <br><br>
+
+            <label>
+                <input type="checkbox" name="agreement" required>
+                I confirm that the information provided is correct.
+            </label>
+
+            <br><br>
+
+            <span id="errorMsg"></span>
+
+            <button type="submit">Submit Application</button>
+
+            <a href="/pet/profile?petId=<%= petId %>">Cancel</a>
+
+        </form>
+
+    </main>
+
+    <footer>
+        <p>CST336 - PawMatch</p>
+    </footer>
+
+</body>
+</html>
