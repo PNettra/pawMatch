@@ -78,6 +78,7 @@ function buildPetObject(animal) {
     petSize: a.sizeGroup ?? 'Unknown',
     petGender: a.sex ?? 'Unknown',
     petPhoto: a.pictureThumbnailUrl ?? null,
+    petDistance: a.distance ?? null,
   };
 }
 
@@ -142,8 +143,22 @@ app.get('/api/pets/filter', async (req, res) => {
     filters.push({ fieldName: 'animals.sex', operation: 'equals', criteria: req.query.gender });
   }
 
+  // Location filter: ZIP code + radius in miles
+  let filterRadius = null;
+
+  if (req.query.zip) {
+    if (!/^\d{5}$/.test(req.query.zip)) {
+      return res.status(400).json({ error: 'ERROR: ZIP code must be 5 digits.' });
+    }
+
+    filterRadius = {
+      miles: Number(req.query.miles) || 25,
+      postalcode: req.query.zip,
+    };
+  }
+
   try {
-    const url = `${RESCUEGROUPS_URL}/animals/search/available/${type}haspic/?limit=${limit}&page=${page}`;
+    const url = `${RESCUEGROUPS_URL}/animals/search/available/${type}haspic/?limit=${limit}&page=${page}&include=orgs`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -151,7 +166,9 @@ app.get('/api/pets/filter', async (req, res) => {
         Authorization: process.env.RESCUEGROUPS_API_KEY,
         'Content-Type': 'application/vnd.api+json',
       },
-      body: JSON.stringify({ data: { filters: filters } }),
+      body: JSON.stringify({
+        data: filterRadius ? { filters: filters, filterRadius: filterRadius } : { filters: filters },
+      }),
     });
 
     const text = await response.text();
@@ -205,7 +222,7 @@ app.get("/login", (req, res) => {
 
 // Register Route
 app.post('/register', async (req, res) => {
-  const {first_name,last_name,email,password,phone,address,housing_type
+  const { first_name, last_name, email, password, phone, address, housing_type
   } = req.body;
 
   if (!first_name || !last_name || !email || !password || !phone || !address || !housing_type) {
@@ -222,7 +239,7 @@ app.post('/register', async (req, res) => {
        (first_name, last_name, email, password_hash, phone, address, housing_type)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        first_name,last_name,email,passwordHash,phone,address,housing_type
+        first_name, last_name, email, passwordHash, phone, address, housing_type
       ]
     );
 
@@ -265,12 +282,12 @@ app.post('/login', async (req, res) => {
     }
 
     req.session.user = {
-     user_id: user.user_id,
-     email: user.email,
-     first_name: user.first_name
+      user_id: user.user_id,
+      email: user.email,
+      first_name: user.first_name
     };
 
-res.redirect('/');
+    res.redirect('/');
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Error logging in' });
@@ -318,7 +335,7 @@ app.post('/appointments', async (req, res) => {
 
   const { user_id } = req.session.user;
 
-  const {pet_id, shelter_id, appointment_date, appointment_time, notes
+  const { pet_id, shelter_id, appointment_date, appointment_time, notes
   } = req.body;
 
   if (!pet_id || !shelter_id || !appointment_date || !appointment_time) {
