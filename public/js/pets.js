@@ -26,9 +26,23 @@ async function loadPets() {
   const formData = new FormData(filterForm);
 
   for (const [key, value] of formData) {
-    if (value.trim() !== '') {
-      params.append(key, value.trim());
+    if (value.trim() === '') {
+      continue;
     }
+
+    // Only send miles when a ZIP code is entered
+    if (key === 'miles' && !formData.get('zip').trim()) {
+      continue;
+    }
+
+    params.append(key, value.trim());
+  }
+
+  // ZIP code must be exactly 5 digits
+  const zip = formData.get('zip').trim();
+  if (zip && !/^\d{5}$/.test(zip)) {
+    message.textContent = 'Please enter a 5-digit ZIP code.';
+    return;
   }
 
   // No filters: use /api/pets/all. Otherwise: use /api/pets/filter
@@ -89,6 +103,11 @@ function renderPets(pets) {
     const details = document.createElement('p');
     details.textContent = `${pet.petAge} · ${pet.petSize} · ${pet.petGender}`;
 
+    const distance = document.createElement('p');
+    if (pet.petDistance !== null) {
+      distance.textContent = `${pet.petDistance} miles away`;
+    }
+
     const link = document.createElement('a');
     link.href = `/pets/${pet.petId}`; // Pet profile page (Linda's part)
     link.textContent = 'View Profile';
@@ -97,14 +116,15 @@ function renderPets(pets) {
     const appoointmentLink = document.createElement('a');
 
     const appointmentParams = new URLSearchParams(
-      { pet_id: pet.petId,
+      {
+        pet_id: pet.petId,
         shelter_id: pet.shelterId
       }
     );
     appoointmentLink.href = `/appointments?${appointmentParams.toString()}`;
     appoointmentLink.textContent = 'Schedule Appointment';
 
-    card.append(img, name, breed, details, link, appoointmentLink);
+    card.append(img, name, breed, details, distance, link, appoointmentLink);
     results.appendChild(card);
   }
 }

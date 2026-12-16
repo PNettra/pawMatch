@@ -78,6 +78,7 @@ function buildPetObject(animal) {
     petSize: a.sizeGroup ?? 'Unknown',
     petGender: a.sex ?? 'Unknown',
     petPhoto: a.pictureThumbnailUrl ?? null,
+    petDistance: a.distance ?? null,
   };
 }
 
@@ -142,8 +143,22 @@ app.get('/api/pets/filter', async (req, res) => {
     filters.push({ fieldName: 'animals.sex', operation: 'equals', criteria: req.query.gender });
   }
 
+  // Location filter: ZIP code + radius in miles
+  let filterRadius = null;
+
+  if (req.query.zip) {
+    if (!/^\d{5}$/.test(req.query.zip)) {
+      return res.status(400).json({ error: 'ERROR: ZIP code must be 5 digits.' });
+    }
+
+    filterRadius = {
+      miles: Number(req.query.miles) || 25,
+      postalcode: req.query.zip,
+    };
+  }
+
   try {
-    const url = `${RESCUEGROUPS_URL}/animals/search/available/${type}haspic/?limit=${limit}&page=${page}`;
+    const url = `${RESCUEGROUPS_URL}/animals/search/available/${type}haspic/?limit=${limit}&page=${page}&include=orgs`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -151,7 +166,9 @@ app.get('/api/pets/filter', async (req, res) => {
         Authorization: process.env.RESCUEGROUPS_API_KEY,
         'Content-Type': 'application/vnd.api+json',
       },
-      body: JSON.stringify({ data: { filters: filters } }),
+      body: JSON.stringify({
+        data: filterRadius ? { filters: filters, filterRadius: filterRadius } : { filters: filters },
+      }),
     });
 
     const text = await response.text();
@@ -205,7 +222,7 @@ app.get("/login", (req, res) => {
 
 // Register Route
 app.post('/register', async (req, res) => {
-  const {first_name,last_name,email,password,phone,address,housing_type
+  const { first_name, last_name, email, password, phone, address, housing_type
   } = req.body;
 
   if (!first_name || !last_name || !email || !password || !phone || !address || !housing_type) {
@@ -222,7 +239,7 @@ app.post('/register', async (req, res) => {
        (first_name, last_name, email, password_hash, phone, address, housing_type)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        first_name,last_name,email,passwordHash,phone,address,housing_type
+        first_name, last_name, email, passwordHash, phone, address, housing_type
       ]
     );
 
@@ -265,12 +282,12 @@ app.post('/login', async (req, res) => {
     }
 
     req.session.user = {
-     user_id: user.user_id,
-     email: user.email,
-     first_name: user.first_name
+      user_id: user.user_id,
+      email: user.email,
+      first_name: user.first_name
     };
 
-res.redirect('/');
+    res.redirect('/');
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Error logging in' });
@@ -318,7 +335,7 @@ app.post('/appointments', async (req, res) => {
 
   const { user_id } = req.session.user;
 
-  const {pet_id, shelter_id, appointment_date, appointment_time, notes
+  const { pet_id, shelter_id, appointment_date, appointment_time, notes
   } = req.body;
 
   if (!pet_id || !shelter_id || !appointment_date || !appointment_time) {
@@ -387,7 +404,7 @@ async function getPetInfo(petId) {
 
     let response = await fetch(url, {
         headers: {
-            "Authorization": apiKey,
+            "Authorization": process.env.RESCUEGROUPS_API_KEY,
             "Content-Type": "application/vnd.api+json"
         }
     });
@@ -435,8 +452,8 @@ async function getBreedInfo(breedName) {
 }
 
 //Show the pet profile
-app.get("/pet/profile", async (req, res) => {
-    let petId = req.query.petId;
+app.get("/pets/:petId", async (req, res) => {
+    let petId = req.params.petId;
 
     let data = await getPetInfo(petId);
 
@@ -484,6 +501,149 @@ app.get("/pet/profile", async (req, res) => {
         "pageTitle": "Pet Profile - PawMatch",
         "currentPage": "pets"
     });
+});
+
+//Application Form
+app.get("/application/new", (req, res) => {
+
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let userId = req.session.user.user_id;
+
+    let petId = req.query.petId;
+    let petName = req.query.petName;
+
+    res.render("newApplication", {
+        "petId": petId,
+        "petName": petName,
+        "pageTitle": "Adoption Application - PawMatch",
+        "currentPage": "pets"
+    });
+
+});
+
+//Submitting application
+app.post("/application/new", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let userId = req.session.user.user_id;
+  
+    let sql = `INSERT INTO adoption_applications 
+               (user_id, pet_id, application_date,
+                previous_pet_experience,
+                household_members, work_schedule, 
+                application_status, user_notes)
+                VALUES (?, ?, CURDATE(), ?, ?, ?, ?, ?)`;
+
+    let params = [
+        userId,
+        req.body.petId,
+        req.body.experience,
+        req.body.householdMembers,
+        req.body.workSchedule,
+        "pending",
+        req.body.userNotes || ""
+    ];
+
+    await pool.query(sql, params);
+    res.redirect("/applications?message=added")
+});
+
+//Get applications
+app.get("/applications", async (req, res) => {
+
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let userId = req.session.user.user_id;
+
+    let sql = `SELECT *,
+        DATE_FORMAT(application_date, '%Y-%m-%d') AS dateFormatted
+        FROM adoption_applications
+        WHERE user_id = ?
+        ORDER BY application_date DESC`;
+
+    let [rows] = await pool.query(sql, [userId]);
+
+    res.render("applicationList", {
+        "applications": rows,
+        "message": req.query.message,
+        "pageTitle": "My Applications - PawMatch",
+        "currentPage": "applications"
+    });
+
+});
+
+//Edit application
+app.get("/application/edit", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let userId = req.session.user.user_id;
+  
+    let applicationId = req.query.applicationId;
+
+    let sql = `SELECT * FROM adoption_applications
+               WHERE application_id = ?
+               AND user_id = ?`;
+
+    let params = [applicationId, userId];
+
+    let [rows] = await pool.query(sql, params);
+
+    if (rows.length === 0) {
+        return res.status(404).send("No application found!");
+    }
+
+    res.render("editApplication", {
+        "applicationInfo": rows,
+        "pageTitle": "Edit Application - PawMatch",
+        "currentPage": "applications"
+    });
+});
+
+//Update the application
+app.post("/application/edit", async (req, res) => {
+    if (!req.session.user) {
+        return res.redirect("/login");
+    }
+
+    let userId = req.session.user.user_id;
+
+    let sql = `UPDATE adoption_applications
+        SET previous_pet_experience = ?,
+        household_members = ?,
+        work_schedule = ?,
+        user_notes = ?,
+        application_status = ?
+        WHERE application_id = ?
+        AND user_id = ?
+        AND LOWER(application_status) = 'pending'`;
+
+    let params = [
+        req.body.experience,
+        req.body.householdMembers,
+        req.body.workSchedule,
+        req.body.userNotes || "",
+        req.body.applicationStatus,
+        req.body.applicationId,
+        userId
+    ];
+
+    let [result] = await pool.query(sql, params);
+
+    if (result.affectedRows === 0) {
+        return res.send("Application cannot be updated!");
+    }
+
+    res.redirect("/applications?message=updated");
+
 });
 
 app.listen(3000, () => {
