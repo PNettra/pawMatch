@@ -4,6 +4,7 @@ import express from 'express';
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcrypt';
 import session from 'express-session';
+import { decode } from 'he';
 
 const app = express();
 
@@ -476,6 +477,10 @@ app.get("/pets/:petId", async (req, res) => {
   if (!pet) {
     return res.status(404).send("Pet not found!");
   }
+
+  pet.attributes.descriptionText = decode(
+    pet.attributes.descriptionText || ""
+  );
 
   let pictures = [];
   let species = "";
